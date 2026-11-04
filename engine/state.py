@@ -175,11 +175,11 @@ class GameState:
         if moving_piece.color != self.mover:
             return False
 
-        # end square is included in movable squares
-        if move.end not in self.get_piece_movable_squares(moving_piece):
+        # the piece could plausibly move there
+        if move not in self.get_piece_moves_pre_legal(moving_piece):
             return False
 
-        # special case for pawns
+        # pawn behavior breaks from the general pattern
         if moving_piece.piece_type == PieceType.PAWN:
             # if move is pawn capturing (no special case for moves forward)
             if move.start.file != move.end.file:
@@ -224,7 +224,9 @@ class GameState:
         enemy_attack_squares = []
         for piece in self.pieces:
             if piece.color != color:
-                enemy_attack_squares += self.get_piece_attacked_squares(piece)
+                enemy_attack_squares += [
+                    move.end for move in self.get_piece_attack_moves_pre_legal(piece)
+                ]
 
         return king_square in enemy_attack_squares
 
@@ -274,8 +276,8 @@ class GameState:
         moved_piece.number_of_moves -= 1
         moved_piece.square = move.start
 
-    def get_piece_attacked_squares(self, piece: Piece) -> list[Square]:
-        # NOTE: "attacked" squares are threatened squares and might not be movable (in the case of pawns)
+    def get_piece_attack_moves_pre_legal(self, piece: Piece) -> list[Move]:
+        # NOTE: includes moves to threatened squares that might not be movable (in the case of pawns)
 
         # takes into account:
         # blocks? yes
@@ -320,18 +322,18 @@ class GameState:
                 else:
                     attacked_squares.append(candidate_square)
 
-        return attacked_squares
+        return [Move(start=piece.square, end=square) for square in attacked_squares]
 
-    def get_piece_movable_squares(self, piece: Piece) -> list[Square]:
-        # NOTE: "movable" includes all "attackable" (i.e. threatened) squares
-        #       and has special logic for pawns moving 2 squares
+    def get_piece_moves_pre_legal(self, piece: Piece) -> list[Move]:
+        """Returns all moves for a piece, including all legal moves and maybe some illegal ones
+        Includes all attacked squares as attack moves
+        Does not consider whether the move places the player's king in check
+        """
 
-        # excludes squares with friendly pieces
-        # does not take into account pins
-        squares = self.get_piece_attacked_squares(piece)
+        moves = self.get_piece_attack_moves_pre_legal(piece)
 
         if piece.piece_type != PieceType.PAWN:
-            return squares
+            return moves
 
         # Pawn move by 1
         pawn_move_1_offsets: set[tuple[int, int]] = piece.piece_type.move_direction(
@@ -343,12 +345,12 @@ class GameState:
                 break
             if square in self.board:
                 break
-            squares.append(square)
+            moves.append(Move(start=piece.square, end=square))
 
             # Pawn move by 2
             if piece.number_of_moves == 0:
                 square = piece.square.offset(f, r * 2)
                 if square and square not in self.board:
-                    squares.append(square)
+                    moves.append(Move(start=piece.square, end=square))
 
-        return squares
+        return moves

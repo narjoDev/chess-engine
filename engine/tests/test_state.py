@@ -122,7 +122,12 @@ def test_get_piece_attacked_squares(test_params: TestParams):
     game_state = GameState(
         pieces=[test_params.input_piece_to_evaluate] + test_params.other_input_pieces
     )
-    squares = game_state.get_piece_attacked_squares(test_params.input_piece_to_evaluate)
+    squares = [
+        move.end
+        for move in game_state.get_piece_attack_moves_pre_legal(
+            test_params.input_piece_to_evaluate
+        )
+    ]
     assert set(squares) == test_params._expected_moves
 
 
@@ -152,7 +157,7 @@ def test_pawn_move_vs_attack():
     pawn = Piece(Color.WHITE, PieceType.PAWN, Square(File.E, 2))
     game_state = GameState(pieces=[pawn])
 
-    move_attack = game_state.get_piece_movable_squares(pawn)
+    move_attack = [move.end for move in game_state.get_piece_moves_pre_legal(pawn)]
 
     expected_attack = {Square(File.D, 3), Square(File.F, 3)}
     expected_move = {Square(File.E, 3), Square(File.E, 4)}
@@ -166,7 +171,7 @@ def test_pawn_move_that_has_moved():
 
     game_state.make_move(Move(Square(File.E, 2), Square(File.E, 3)))
 
-    move_attack = game_state.get_piece_movable_squares(pawn)
+    move_attack = [move.end for move in game_state.get_piece_moves_pre_legal(pawn)]
 
     expected_attack = {Square(File.D, 4), Square(File.F, 4)}
     expected_move = {Square(File.E, 4)}
@@ -178,7 +183,7 @@ def test_pawn_move_black():
     pawn = Piece(Color.BLACK, PieceType.PAWN, Square(File.E, 7))
     game_state = GameState(pieces=[pawn])
 
-    move_attack = game_state.get_piece_movable_squares(pawn)
+    move_attack = [move.end for move in game_state.get_piece_moves_pre_legal(pawn)]
 
     expected_attack = {Square(File.D, 6), Square(File.F, 6)}
     expected_move = {Square(File.E, 6), Square(File.E, 5)}
@@ -191,7 +196,9 @@ def test_pawn_is_blocked():
     black = Piece(Color.BLACK, PieceType.PAWN, Square(File.E, 3))
     game_state = GameState(pieces=[white_pawn, black])
 
-    move_attack = game_state.get_piece_movable_squares(white_pawn)
+    move_attack = [
+        move.end for move in game_state.get_piece_moves_pre_legal(white_pawn)
+    ]
 
     # movable squares includes empty threatened squares
     expected_attack = {Square(File.D, 3), Square(File.F, 3)}
