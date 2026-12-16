@@ -150,6 +150,49 @@ def test_is_color_in_check():
     assert game_state.is_color_in_check(Color.WHITE)
 
 
+def test_is_mover_checkmated_starting_position():
+
+    game_state = GameState()
+    assert not game_state.is_mover_checkmated()
+
+
+def test_is_mover_checkmated_simple_two_rook():
+
+    game_state = GameState(
+        pieces=[
+            Piece(Color.WHITE, PieceType.KING, Square(File.E, 1)),
+            Piece(Color.BLACK, PieceType.ROOK, Square(File.A, 1)),
+            Piece(Color.BLACK, PieceType.ROOK, Square(File.A, 2)),
+        ]
+    )
+    assert game_state.is_mover_checkmated()
+
+
+def test_is_mover_checkmated_simple_two_rook_blocked():
+
+    game_state = GameState(
+        pieces=[
+            Piece(Color.WHITE, PieceType.KING, Square(File.E, 1)),
+            Piece(Color.BLACK, PieceType.ROOK, Square(File.A, 1)),
+            Piece(Color.BLACK, PieceType.ROOK, Square(File.A, 2)),
+            Piece(Color.WHITE, PieceType.ROOK, Square(File.B, 1)),
+        ]
+    )
+    assert not game_state.is_mover_checkmated()
+
+
+def test_is_mover_checkmated_black_self_destruct():
+
+    game_state = GameState()
+    game_state.make_move(Move(Square(File.E, 2), Square(File.E, 4)))
+    game_state.make_move(Move(Square(File.F, 7), Square(File.F, 6)))
+    game_state.make_move(Move(Square(File.D, 2), Square(File.D, 4)))
+    game_state.make_move(Move(Square(File.G, 7), Square(File.G, 5)))
+    game_state.make_move(Move(Square(File.D, 1), Square(File.H, 5)))
+
+    assert game_state.is_mover_checkmated()
+
+
 # Tests that `get_piece_movable_squares` has pawn moves and attacks
 # whereas `get_piece_attackable_squares` has pawn attacks
 def test_pawn_move_vs_attack():

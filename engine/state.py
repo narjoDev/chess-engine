@@ -208,9 +208,15 @@ class GameState:
 
     def get_legal_moves(self) -> list[Move]:
         """Get all legal moves for the current player."""
-        # TODO: Call `get_piece_movable_squares` and filter using `is_move_legal`
+        mover_pieces = [piece for piece in self.pieces if piece.color == self.mover]
 
-        pass
+        legal_moves = []
+        for piece in mover_pieces:
+            for move in self.get_piece_moves_pre_legal(piece):
+                if self.is_move_legal(move):
+                    legal_moves.append(move)
+
+        return legal_moves
 
     def is_color_in_check(self, color: Color) -> bool:
         # check if king square is in enemy's attack squares
@@ -230,11 +236,8 @@ class GameState:
 
         return king_square in enemy_attack_squares
 
-    def is_color_in_checkmate(self, color: Color) -> bool:
-        # TODO
-        # in check true
-        # and legal moves empty
-        pass
+    def is_mover_checkmated(self) -> bool:
+        return self.is_color_in_check(self.mover) and len(self.get_legal_moves()) == 0
 
     def make_move(self, move: Move) -> None:
         """Makes move assuming the move is legal"""
@@ -257,6 +260,7 @@ class GameState:
         move_piece.square = move.end
         self.board[move.end] = move_piece
         del self.board[move.start]
+        self.mover = Color.BLACK if self.mover == Color.WHITE else Color.WHITE
 
     def unmake_last_move(self):
         # Remove history
@@ -275,6 +279,7 @@ class GameState:
         # Move the piece back
         moved_piece.number_of_moves -= 1
         moved_piece.square = move.start
+        self.mover = Color.BLACK if self.mover == Color.WHITE else Color.WHITE
 
     def get_piece_attack_moves_pre_legal(self, piece: Piece) -> list[Move]:
         # NOTE: includes moves to threatened squares that might not be movable (in the case of pawns)
@@ -285,6 +290,8 @@ class GameState:
         # includes both captures and empty squares
 
         # pawns: flip per color
+
+        # TODO: handle en passant
 
         BOARD_DIM = 8
 
@@ -329,6 +336,8 @@ class GameState:
         Includes all attacked squares as attack moves
         Does not consider whether the move places the player's king in check
         """
+
+        # TODO: handle castling
 
         moves = self.get_piece_attack_moves_pre_legal(piece)
 
