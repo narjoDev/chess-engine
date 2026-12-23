@@ -385,3 +385,37 @@ def render_expected_moves(expected_moves: set[str]) -> str:
 
     rows.append("  a b c d e f g h")
     return "\n".join(rows)
+
+
+# (rook, king) only
+def test_get_king_castle_moves___rook_king_only():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    game_state = GameState(pieces=[king, rook_a, rook_h])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    expected_castle_a = Move(
+        king.square,
+        Square(File.C, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_a.square, Square(File.D, 1)),
+    )
+    expected_castle_h = Move(
+        king.square,
+        Square(File.G, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_h.square, Square(File.F, 1)),
+    )
+
+    assert {expected_castle_a, expected_castle_h} == set(moves)
+
+
+# TODO FINISH THESE TESTS!
+
+# (rook, king) and king has moved
+# (rook, king) and rook has moved
+# (rook, king) while king start is attacked
+# (rook, king) while king dest is attacked
+# (rook, king) while rook dest is attacked
+# (rook, king) while rook is attacked should still work
+# (rook, king) while piece is in the way

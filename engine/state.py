@@ -7,6 +7,10 @@ class Color(Enum):
     WHITE = "WHITE"
     BLACK = "BLACK"
 
+    @property
+    def opposite(self):
+        return "WHITE" if self is "BLACK" else "BLACK"
+
 
 class PieceType(Enum):
     KING = "KING"
@@ -102,11 +106,18 @@ class Square:
         return f"{self.file.name}{self.rank}"
 
 
-@dataclass
+@dataclass(frozen=True)
+class CastleRookMoveInfo:
+    start: Square
+    end: Square
+
+
+@dataclass(frozen=True)
 class Move:
     start: Square
     end: Square
     en_passant_captured_square: Optional[Square] = None
+    castle_rook_move_info: Optional[CastleRookMoveInfo] = None
 
 
 class Piece:
@@ -227,14 +238,18 @@ class GameState:
                 king_square = piece.square
                 break
 
-        enemy_attack_squares = []
-        for piece in self.pieces:
-            if piece.color != color:
-                enemy_attack_squares += [
-                    move.end for move in self.get_piece_attack_moves_pre_legal(piece)
-                ]
+        enemy_attack_squares = self.get_all_attack_squares(color.opposite)
 
         return king_square in enemy_attack_squares
+
+    def get_all_attack_squares(self, color):
+        all_attack_squares = []
+        for piece in self.pieces:
+            if piece.color == color:
+                all_attack_squares += [
+                    move.end for move in self.get_piece_attack_moves_pre_legal(piece)
+                ]
+        return all_attack_squares
 
     def is_mover_checkmated(self) -> bool:
         return self.is_color_in_check(self.mover) and len(self.get_legal_moves()) == 0
@@ -260,6 +275,14 @@ class GameState:
         move_piece.square = move.end
         self.board[move.end] = move_piece
         del self.board[move.start]
+
+        # Move the castled rook
+        if move.castle_rook_move_info:
+            rook = self.board[move.castle_rook_move_info.start]
+            rook.number_of_moves += 1
+            self.board[move.castle_rook_move_info.end] = rook
+            del self.board[move.castle_rook_move_info.start]
+
         self.mover = Color.BLACK if self.mover == Color.WHITE else Color.WHITE
 
     def unmake_last_move(self):
@@ -279,6 +302,14 @@ class GameState:
         # Move the piece back
         moved_piece.number_of_moves -= 1
         moved_piece.square = move.start
+
+        # Move the castled rook back
+        if move.castle_rook_move_info:
+            rook = self.board[move.castle_rook_move_info.end]
+            rook.number_of_moves -= 1
+            self.board[move.castle_rook_move_info.start] = rook
+            del self.board[move.castle_rook_move_info.end]
+
         self.mover = Color.BLACK if self.mover == Color.WHITE else Color.WHITE
 
     def get_piece_attack_moves_pre_legal(self, piece: Piece) -> list[Move]:
@@ -333,16 +364,22 @@ class GameState:
 
     def get_piece_moves_pre_legal(self, piece: Piece) -> list[Move]:
         """Returns all moves for a piece, including all legal moves and maybe some illegal ones
+        Calls `get_piece_attack_moves_pre_legal` and only different for `PAWN`s, which attack and move different squares
         Includes all attacked squares as attack moves
         Does not consider whether the move places the player's king in check
         """
 
-        # TODO: handle castling
-
         moves = self.get_piece_attack_moves_pre_legal(piece)
 
-        if piece.piece_type != PieceType.PAWN:
+        if piece.piece_type == PieceType.PAWN:
+            return moves + self.get_pawn_movement_moves(piece)
+        elif piece.piece_type == PieceType.KING:
+            return moves + self.get_king_castle_moves(piece)
+        else:
             return moves
+
+    def get_pawn_movement_moves(self, piece: Piece) -> list[Move]:
+        moves = []
 
         # Pawn move by 1
         pawn_move_1_offsets: set[tuple[int, int]] = piece.piece_type.move_direction(
@@ -361,5 +398,71 @@ class GameState:
                 square = piece.square.offset(f, r * 2)
                 if square and square not in self.board:
                     moves.append(Move(start=piece.square, end=square))
+
+        return moves
+
+    def get_king_castle_moves(self, piece: Piece) -> list[Move]:
+
+        # king hasn't moved && rook hasn't moved && nothing in between && king and squares king moves through can't be attacked
+
+        moves = []
+
+        hasnt_moved = piece.number_of_moves == 0
+        if not hasnt_moved:
+            return moves
+
+        for direction, rook_start_file in {(-1, File.A), (1, File.H)}:
+            KING_CASTLE_MOVEMENT_SQUARES = 2
+            king_destination_square = piece.square.offset(
+                offset_file=direction * KING_CASTLE_MOVEMENT_SQUARES, offset_rank=0
+            )
+            rook_destination_square = piece.square.offset(
+                offset_file=direction, offset_rank=0
+            )
+            assert king_destination_square
+            assert rook_destination_square
+
+            # Check that our rook hasn't moved
+            rook_start_square = Square(rook_start_file, piece.square.rank)
+            rook: Optional[Piece] = self.board.get(rook_start_square)
+            if not (
+                rook
+                and rook.piece_type == PieceType.ROOK
+                and rook.number_of_moves == 0
+                and rook.color == piece.color
+            ):
+                continue
+
+            # Check squares not occupied (do this by iterating towards `direction` until we hit the rook)
+            are_inner_squares_all_empty = True
+            iter_square = piece.square.offset(offset_file=direction, offset_rank=0)
+            while iter_square and iter_square != rook_start_square:
+                if self.board.get(iter_square):
+                    are_inner_squares_all_empty = False
+                    break
+
+                iter_square = iter_square.offset(offset_file=direction, offset_rank=0)
+
+            if not are_inner_squares_all_empty:
+                continue
+
+            # Check squares not attacked
+            squares_to_check = [
+                piece.square,
+                king_destination_square,
+                rook_destination_square,
+            ]
+            enemy_attack_squares = self.get_all_attack_squares(piece.color.opposite)
+            if set(squares_to_check) & set(enemy_attack_squares):
+                continue
+            moves.append(
+                Move(
+                    start=piece.square,
+                    end=king_destination_square,
+                    castle_rook_move_info=CastleRookMoveInfo(
+                        start=rook_start_square, end=rook_destination_square
+                    ),
+                )
+            )
 
         return moves
