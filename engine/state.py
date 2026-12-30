@@ -8,8 +8,8 @@ class Color(Enum):
     BLACK = "BLACK"
 
     @property
-    def opposite(self):
-        return "WHITE" if self is "BLACK" else "BLACK"
+    def opposite(self) -> "Color":
+        return Color.WHITE if self is Color.BLACK else Color.BLACK
 
 
 class PieceType(Enum):
