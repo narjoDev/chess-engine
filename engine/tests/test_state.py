@@ -387,7 +387,6 @@ def render_expected_moves(expected_moves: set[str]) -> str:
     return "\n".join(rows)
 
 
-# (rook, king) only
 def test_get_king_castle_moves___rook_king_only():
     king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
     rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
@@ -410,12 +409,126 @@ def test_get_king_castle_moves___rook_king_only():
     assert {expected_castle_a, expected_castle_h} == set(moves)
 
 
-# TODO FINISH THESE TESTS!
+def test_get_king_castle_moves___king_has_moved():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_king = Piece(Color.BLACK, PieceType.KING, Square(File.E, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_king])
 
-# (rook, king) and king has moved
-# (rook, king) and rook has moved
-# (rook, king) while king start is attacked
-# (rook, king) while king dest is attacked
-# (rook, king) while rook dest is attacked
-# (rook, king) while rook is attacked should still work
-# (rook, king) while piece is in the way
+    game_state.make_move(Move(king.square, Square(File.E, 2)))
+    game_state.make_move(Move(black_king.square, Square(File.E, 7)))
+    game_state.make_move(Move(king.square, Square(File.E, 1)))
+    game_state.make_move(Move(black_king.square, Square(File.E, 8)))
+
+    moves = game_state.get_king_castle_moves(king)
+
+    assert moves == []
+
+
+def test_get_king_castle_moves___rook_has_moved():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_king = Piece(Color.BLACK, PieceType.KING, Square(File.E, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_king])
+
+    game_state.make_move(Move(rook_a.square, Square(File.A, 2)))
+    game_state.make_move(Move(black_king.square, Square(File.E, 7)))
+    game_state.make_move(Move(rook_a.square, Square(File.A, 1)))
+    game_state.make_move(Move(black_king.square, Square(File.E, 8)))
+
+    moves = game_state.get_king_castle_moves(king)
+
+    expected_castle_h = Move(
+        king.square,
+        Square(File.G, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_h.square, Square(File.F, 1)),
+    )
+
+    assert {expected_castle_h} == set(moves)
+
+
+def test_get_king_castle_moves___king_start_is_attacked():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_rook = Piece(Color.BLACK, PieceType.ROOK, Square(File.E, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_rook])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    assert moves == []
+
+
+def test_get_king_castle_moves___king_dest_is_attacked():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_rook = Piece(Color.BLACK, PieceType.ROOK, Square(File.G, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_rook])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    expected_castle_a = Move(
+        king.square,
+        Square(File.C, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_a.square, Square(File.D, 1)),
+    )
+
+    assert {expected_castle_a} == set(moves)
+
+
+def test_get_king_castle_moves___rook_dest_is_attacked():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_rook = Piece(Color.BLACK, PieceType.ROOK, Square(File.F, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_rook])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    expected_castle_a = Move(
+        king.square,
+        Square(File.C, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_a.square, Square(File.D, 1)),
+    )
+
+    assert {expected_castle_a} == set(moves)
+
+
+def test_get_king_castle_moves___rook_is_attacked_should_still_work():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    black_rook = Piece(Color.BLACK, PieceType.ROOK, Square(File.A, 8))
+    game_state = GameState(pieces=[king, rook_a, rook_h, black_rook])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    expected_castle_a = Move(
+        king.square,
+        Square(File.C, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_a.square, Square(File.D, 1)),
+    )
+
+    expected_castle_h = Move(
+        king.square,
+        Square(File.G, 1),
+        castle_rook_move_info=CastleRookMoveInfo(rook_h.square, Square(File.F, 1)),
+    )
+
+    assert {expected_castle_a, expected_castle_h} == set(moves)
+
+
+def test_get_king_castle_moves___piece_is_in_the_way():
+    king = Piece(Color.WHITE, PieceType.KING, Square(File.E, 1))
+    rook_a = Piece(Color.WHITE, PieceType.ROOK, Square(File.A, 1))
+    rook_h = Piece(Color.WHITE, PieceType.ROOK, Square(File.H, 1))
+    knight = Piece(Color.WHITE, PieceType.KNIGHT, Square(File.B, 1))
+    bishop = Piece(Color.WHITE, PieceType.BISHOP, Square(File.F, 1))
+    game_state = GameState(pieces=[king, rook_a, rook_h, knight, bishop])
+
+    moves = game_state.get_king_castle_moves(king)
+
+    assert moves == []
